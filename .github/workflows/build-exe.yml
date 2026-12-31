@@ -1,0 +1,52 @@
+name: Build Windows EXE (No Local Python)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build-windows-exe:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python (build runner only)
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install PyInstaller and app dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyinstaller numpy opencv-python mss pyautogui soundcard pynput imageio-ffmpeg yt-dlp
+
+      - name: Build ScreenRecorder.exe
+        shell: pwsh
+        run: |
+          $iconArgs = @()
+          if (Test-Path "icons/icon_recorder.ico") {
+            $iconArgs = @("--icon", "icons/icon_recorder.ico")
+          }
+          pyinstaller --noconfirm --onefile --windowed --name "ScreenRecorder" `
+            --collect-all soundcard --collect-all imageio_ffmpeg `
+            @iconArgs "src/screen_recorder.pyw"
+
+      - name: Build VideoDownloader.exe
+        shell: pwsh
+        run: |
+          $iconArgs = @()
+          if (Test-Path "icons/icon_downloader.ico") {
+            $iconArgs = @("--icon", "icons/icon_downloader.ico")
+          }
+          pyinstaller --noconfirm --onefile --windowed --name "VideoDownloader" `
+            --collect-all yt_dlp @iconArgs "src/stacher.pyw"
+
+      - name: Upload built EXE artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Windows-Apps-EXE
+          path: |
+            dist/ScreenRecorder.exe
+            dist/VideoDownloader.exe
